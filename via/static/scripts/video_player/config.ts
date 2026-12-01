@@ -2,7 +2,8 @@ import type { APIMethod } from './utils/api';
 
 /** Directory of available API methods. */
 export type APIIndex = {
-  transcript: APIMethod;
+  /** Absent if the video has no transcript. */
+  transcript?: APIMethod;
 };
 
 export type ConfigObject = {

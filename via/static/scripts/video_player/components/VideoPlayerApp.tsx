@@ -31,6 +31,7 @@ import HypothesisClient from './HypothesisClient';
 import Transcript from './Transcript';
 import type { TranscriptControls } from './Transcript';
 import TranscriptError from './TranscriptError';
+import TranscriptUnavailable from './TranscriptUnavailable';
 import YouTubeVideoPlayer from './YouTubeVideoPlayer';
 import { DownIcon, PauseIcon, PlayIcon, SyncIcon, UpIcon } from './icons';
 
@@ -58,8 +59,11 @@ export type VideoPlayerAppProps = {
   /**
    * The data source for the transcript. Either an API to call when the player
    * loads, or pre-fetched data (mostly useful in tests).
+   *
+   * Omitted if the video has no transcript. The video can still be annotated
+   * with Page Notes.
    */
-  transcriptSource: APIMethod | TranscriptData;
+  transcriptSource?: APIMethod | TranscriptData;
 };
 
 /**
@@ -131,13 +135,15 @@ export default function VideoPlayerApp({
     useAppLayout(appContainerRef);
   const sideBySideActive = useSideBySideLayout();
 
+  const hasTranscript = transcriptSource !== undefined;
+
   // Fetch transcript when app loads.
   const [transcript, setTranscript] = useState<
     TranscriptData | APIError | null
   >(isTranscript(transcriptSource) ? transcriptSource : null);
 
   // Notify client once the transcript is rendered, and ready to anchor
-  // annotations.
+  // annotations, or immediately if there is no transcript to wait for.
   const [contentReady, resolveContentReady, rejectContentReady] =
     useMemo(() => {
       let reject: (err: Error) => void;
@@ -148,14 +154,14 @@ export default function VideoPlayerApp({
       });
       return [promise, resolve!, reject!];
     }, []);
-  if (isTranscript(transcript)) {
+  if (isTranscript(transcript) || !hasTranscript) {
     resolveContentReady();
   } else if (transcript instanceof Error) {
     rejectContentReady(new Error('Transcript failed to load'));
   }
 
   useEffect(() => {
-    if (isTranscript(transcriptSource)) {
+    if (!transcriptSource || isTranscript(transcriptSource)) {
       return;
     }
     callAPI<JSONAPIObject<TranscriptData>>(transcriptSource)
@@ -172,7 +178,7 @@ export default function VideoPlayerApp({
       })
       .catch(err => setTranscript(err));
   }, [transcriptSource]);
-  const isLoading = transcript === null;
+  const isLoading = hasTranscript && transcript === null;
 
   // Listen for the event the Hypothesis client dispatches before it scrolls
   // a highlight into view.
@@ -537,6 +543,7 @@ export default function VideoPlayerApp({
             {transcript instanceof Error && (
               <TranscriptError error={transcript} />
             )}
+            {!hasTranscript && <TranscriptUnavailable />}
             <div
               id={bucketContainerId}
               className={classnames(
