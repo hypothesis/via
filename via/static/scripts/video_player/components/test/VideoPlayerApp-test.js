@@ -304,6 +304,48 @@ describe('VideoPlayerApp', () => {
     });
   });
 
+  describe('when the video has no transcript', () => {
+    function createVideoPlayerWithoutTranscript() {
+      return createVideoPlayer({ transcriptSource: undefined });
+    }
+
+    it('displays a notice instead of the transcript', () => {
+      const wrapper = createVideoPlayerWithoutTranscript();
+
+      assert.isTrue(wrapper.exists('TranscriptUnavailable'));
+      assert.isFalse(wrapper.exists('Transcript'));
+      assert.isFalse(wrapper.exists('TranscriptError'));
+      assert.isFalse(
+        wrapper.exists('[data-testid="transcript-loading-spinner"]'),
+      );
+    });
+
+    it('does not show the notice when there is a transcript', () => {
+      const wrapper = createVideoPlayer();
+      assert.isFalse(wrapper.exists('TranscriptUnavailable'));
+    });
+
+    it('does not call the transcript API', () => {
+      createVideoPlayerWithoutTranscript();
+      assert.notCalled(fakeCallAPI);
+    });
+
+    it('informs client via `contentReady` that content is ready', async () => {
+      const wrapper = createVideoPlayerWithoutTranscript();
+      const { contentReady } = wrapper.find('HypothesisClient').prop('config');
+      await contentReady;
+    });
+
+    it('disables transcript toolbar buttons', () => {
+      const wrapper = createVideoPlayerWithoutTranscript();
+
+      assert.isNull(wrapper.find('CopyButton').prop('transcript'));
+      for (const button of ['scroll-top', 'scroll-bottom', 'sync']) {
+        assert.isTrue(findButton(wrapper, button).prop('disabled'));
+      }
+    });
+  });
+
   [
     {
       player: 'youtube',

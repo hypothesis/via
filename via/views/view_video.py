@@ -80,7 +80,7 @@ def youtube(request, url, **kwargs):
     {
         "url": fields.Url(required=True),
         "media_url": fields.Url(required=False),
-        "transcript": fields.Url(required=True),
+        "transcript": fields.Url(required=False),
         "title": fields.Str(required=False),
         "allow_download": fields.Boolean(required=False),
     },
@@ -100,11 +100,23 @@ def video(request, **kwargs):
     allow_download = kwargs.get("allow_download", True)
     url = kwargs["url"]
     media_url = kwargs.get("media_url")
-    transcript = kwargs["transcript"]
+    transcript = kwargs.get("transcript")
 
     video_title = kwargs.get("title") or "Video"
     media_url = media_url or url
     _, client_config = Configuration.extract_from_params(kwargs)
+
+    # Videos without a transcript can still be annotated with Page Notes.
+    api = {}
+    if transcript:
+        api["transcript"] = {
+            "doc": "Get the transcript of the current video",
+            "url": request.route_url(
+                "api.video.transcript", _query={"url": transcript}
+            ),
+            "method": "GET",
+            "headers": _api_headers(request),
+        }
 
     return {
         "client_embed_url": request.registry.settings["client_embed_url"],
@@ -112,16 +124,7 @@ def video(request, **kwargs):
         "player": "html-video",
         "title": video_title,
         "video_url": url,
-        "api": {
-            "transcript": {
-                "doc": "Get the transcript of the current video",
-                "url": request.route_url(
-                    "api.video.transcript", _query={"url": transcript}
-                ),
-                "method": "GET",
-                "headers": _api_headers(request),
-            },
-        },
+        "api": api,
         "allow_download": allow_download,
         "video_src": media_url,
     }
