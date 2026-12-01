@@ -92,3 +92,17 @@ class TestVideo:
 
         assert result["player"] == "html-video"
         assert result["video_url"] == "https://example.com/video.mp4"
+        transcript_url = result["api"]["transcript"]["url"]
+        assert transcript_url.startswith("http://example.com/api/video/transcript?")
+        assert "transcript.vtt" in transcript_url
+
+    def test_it_serves_video_without_transcript(
+        self, pyramid_request, secure_link_service
+    ):
+        secure_link_service.request_has_valid_token.return_value = True
+        pyramid_request.params["url"] = "https://example.com/video.mp4"
+
+        result = video(pyramid_request, url="https://example.com/video.mp4")
+
+        assert result["player"] == "html-video"
+        assert result["api"] == {}
