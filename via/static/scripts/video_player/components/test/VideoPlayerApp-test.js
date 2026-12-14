@@ -313,10 +313,71 @@ describe('VideoPlayerApp', () => {
       player: 'html-video',
       component: 'HTMLVideoPlayer',
     },
+    {
+      player: 'panopto',
+      component: 'PanoptoVideoPlayer',
+    },
   ].forEach(({ player, component }) => {
     it('renders player component that matches `player` prop', () => {
       const wrapper = createVideoPlayer({ player });
       assert.isTrue(wrapper.exists(component));
+    });
+  });
+
+  it('passes the video URL to the Panopto player as its embed URL', () => {
+    const wrapper = createVideoPlayer({
+      player: 'panopto',
+      videoURL: 'https://panopto.example.com/Panopto/Pages/Embed.aspx?id=1',
+    });
+
+    assert.equal(
+      wrapper.find('PanoptoVideoPlayer').prop('embedURL'),
+      'https://panopto.example.com/Panopto/Pages/Embed.aspx?id=1',
+    );
+  });
+
+  describe('when the video has no transcript', () => {
+    function createVideoPlayerWithoutTranscript() {
+      return createVideoPlayer({ transcriptSource: undefined });
+    }
+
+    it('tells the user to annotate with Page Notes instead', () => {
+      const wrapper = createVideoPlayerWithoutTranscript();
+
+      assert.isTrue(
+        wrapper.exists('[data-testid="no-transcript-message"]'),
+        'expected the no-transcript guidance to be shown',
+      );
+      assert.isFalse(wrapper.exists('Transcript'));
+    });
+
+    it('does not wait for a transcript that will never arrive', () => {
+      const wrapper = createVideoPlayerWithoutTranscript();
+
+      assert.isFalse(
+        wrapper.exists('[data-testid="transcript-loading-spinner"]'),
+      );
+      assert.notCalled(fakeCallAPI);
+    });
+
+    it('still tells the client the page is ready to annotate', async () => {
+      const wrapper = createVideoPlayerWithoutTranscript();
+
+      const { contentReady } = wrapper.find('HypothesisClient').prop('config');
+      await contentReady;
+    });
+
+    it('disables the transcript controls', () => {
+      const wrapper = createVideoPlayerWithoutTranscript();
+
+      for (const testId of ['sync', 'scroll-top', 'scroll-bottom']) {
+        assert.isTrue(
+          wrapper
+            .find(`button[data-testid="${testId}-button"]`)
+            .prop('disabled'),
+          `expected the ${testId} button to be disabled`,
+        );
+      }
     });
   });
 

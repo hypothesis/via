@@ -9,6 +9,15 @@ from via.exceptions import BadURL
 from via.security import ViaSecurityPolicy
 from via.services import SecureLinkService, YouTubeService
 
+DEFAULT_VIDEO_PLAYER = "html-video"
+
+VIDEO_PLAYERS = (DEFAULT_VIDEO_PLAYER, "panopto")
+"""Players the `video` route can be asked for.
+
+Which one a video needs is decided in the LMS, by the provider the video came
+from, and arrives as a signed parameter.
+"""
+
 
 def _is_lms_request(request):
     """Check if request comes from LMS (has a valid signed URL)."""
@@ -80,9 +89,12 @@ def youtube(request, url, **kwargs):
     {
         "url": fields.Url(required=True),
         "media_url": fields.Url(required=False),
-        "transcript": fields.Url(required=True),
+        "transcript": fields.Url(required=False),
         "title": fields.Str(required=False),
         "allow_download": fields.Boolean(required=False),
+        "player": fields.Str(
+            required=False, validate=marshmallow.validate.OneOf(VIDEO_PLAYERS)
+        ),
     },
     location="query",
     unknown=marshmallow.INCLUDE,
@@ -100,28 +112,32 @@ def video(request, **kwargs):
     allow_download = kwargs.get("allow_download", True)
     url = kwargs["url"]
     media_url = kwargs.get("media_url")
-    transcript = kwargs["transcript"]
+    transcript = kwargs.get("transcript")
 
     video_title = kwargs.get("title") or "Video"
     media_url = media_url or url
     _, client_config = Configuration.extract_from_params(kwargs)
 
+    # A video without a transcript is still shown: the app tells the user to
+    # annotate it with Page Notes instead of highlighting transcript text.
+    api = {}
+    if transcript:
+        api["transcript"] = {
+            "doc": "Get the transcript of the current video",
+            "url": request.route_url(
+                "api.video.transcript", _query={"url": transcript}
+            ),
+            "method": "GET",
+            "headers": _api_headers(request),
+        }
+
     return {
         "client_embed_url": request.registry.settings["client_embed_url"],
         "client_config": client_config,
-        "player": "html-video",
+        "player": kwargs.get("player", DEFAULT_VIDEO_PLAYER),
         "title": video_title,
         "video_url": url,
-        "api": {
-            "transcript": {
-                "doc": "Get the transcript of the current video",
-                "url": request.route_url(
-                    "api.video.transcript", _query={"url": transcript}
-                ),
-                "method": "GET",
-                "headers": _api_headers(request),
-            },
-        },
+        "api": api,
         "allow_download": allow_download,
         "video_src": media_url,
     }
