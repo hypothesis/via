@@ -1,4 +1,5 @@
 import pytest
+from h_matchers import Any
 from pyramid.httpexceptions import HTTPUnauthorized
 
 from via.exceptions import BadURL
@@ -92,3 +93,34 @@ class TestVideo:
 
         assert result["player"] == "html-video"
         assert result["video_url"] == "https://example.com/video.mp4"
+        assert result["api"]["transcript"]["url"] == Any.url.matching(
+            "http://example.com/api/video/transcript"
+        ).with_query({"url": "https://example.com/transcript.vtt"})
+
+    def test_it_serves_a_video_without_a_transcript(
+        self, pyramid_request, secure_link_service
+    ):
+        secure_link_service.request_has_valid_token.return_value = True
+        pyramid_request.params["url"] = "https://example.com/video.mp4"
+
+        result = video(pyramid_request, url="https://example.com/video.mp4")
+
+        assert result["api"] == {}
+
+    def test_it_serves_a_video_with_another_player(
+        self, pyramid_request, secure_link_service
+    ):
+        secure_link_service.request_has_valid_token.return_value = True
+        pyramid_request.params["url"] = "https://example.com/video"
+
+        result = video(
+            pyramid_request,
+            url="https://example.com/video",
+            media_url="https://example.com/Panopto/Pages/Embed.aspx?id=1",
+            player="panopto",
+        )
+
+        assert result["player"] == "panopto"
+        assert (
+            result["video_src"] == "https://example.com/Panopto/Pages/Embed.aspx?id=1"
+        )

@@ -28,6 +28,7 @@ import CopyButton from './CopyButton';
 import FilterInput from './FilterInput';
 import HTMLVideoPlayer from './HTMLVideoPlayer';
 import HypothesisClient from './HypothesisClient';
+import PanoptoVideoPlayer from './PanoptoVideoPlayer';
 import Transcript from './Transcript';
 import type { TranscriptControls } from './Transcript';
 import TranscriptError from './TranscriptError';
@@ -53,13 +54,16 @@ export type VideoPlayerAppProps = {
   clientConfig: object;
 
   /** Media player to use. */
-  player: 'youtube' | 'html-video';
+  player: 'youtube' | 'html-video' | 'panopto';
 
   /**
    * The data source for the transcript. Either an API to call when the player
    * loads, or pre-fetched data (mostly useful in tests).
+   *
+   * Undefined if the video has no transcript, in which case the video is
+   * shown on its own and the user annotates it with Page Notes.
    */
-  transcriptSource: APIMethod | TranscriptData;
+  transcriptSource?: APIMethod | TranscriptData;
 };
 
 /**
@@ -131,6 +135,8 @@ export default function VideoPlayerApp({
     useAppLayout(appContainerRef);
   const sideBySideActive = useSideBySideLayout();
 
+  const hasTranscript = transcriptSource !== undefined;
+
   // Fetch transcript when app loads.
   const [transcript, setTranscript] = useState<
     TranscriptData | APIError | null
@@ -148,14 +154,14 @@ export default function VideoPlayerApp({
       });
       return [promise, resolve!, reject!];
     }, []);
-  if (isTranscript(transcript)) {
+  if (!hasTranscript || isTranscript(transcript)) {
     resolveContentReady();
   } else if (transcript instanceof Error) {
     rejectContentReady(new Error('Transcript failed to load'));
   }
 
   useEffect(() => {
-    if (isTranscript(transcriptSource)) {
+    if (transcriptSource === undefined || isTranscript(transcriptSource)) {
       return;
     }
     callAPI<JSONAPIObject<TranscriptData>>(transcriptSource)
@@ -172,7 +178,7 @@ export default function VideoPlayerApp({
       })
       .catch(err => setTranscript(err));
   }, [transcriptSource]);
-  const isLoading = transcript === null;
+  const isLoading = hasTranscript && transcript === null;
 
   // Listen for the event the Hypothesis client dispatches before it scrolls
   // a highlight into view.
@@ -386,6 +392,15 @@ export default function VideoPlayerApp({
                 onTimeChanged={setTimestamp}
               />
             )}
+            {player === 'panopto' && (
+              <PanoptoVideoPlayer
+                embedURL={videoURL!}
+                play={playing}
+                time={timestamp}
+                onPlayingChanged={setPlaying}
+                onTimeChanged={setTimestamp}
+              />
+            )}
             {player === 'html-video' && (
               <HTMLVideoPlayer
                 allowDownload={allowDownload}
@@ -533,6 +548,20 @@ export default function VideoPlayerApp({
                   )}
                 />
               </Transcript>
+            )}
+            {!hasTranscript && (
+              <div
+                className="p-4 text-grey-7 space-y-3"
+                data-testid="no-transcript-message"
+              >
+                <p>
+                  <b>This video has no transcript.</b>
+                </p>
+                <p>
+                  You can still annotate it: use the <b>Page Note</b> tab in the
+                  sidebar to leave a note about the video as a whole.
+                </p>
+              </div>
             )}
             {transcript instanceof Error && (
               <TranscriptError error={transcript} />

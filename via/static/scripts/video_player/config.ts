@@ -2,7 +2,8 @@ import type { APIMethod } from './utils/api';
 
 /** Directory of available API methods. */
 export type APIIndex = {
-  transcript: APIMethod;
+  /** Absent if the video has no transcript. */
+  transcript?: APIMethod;
 };
 
 export type ConfigObject = {
@@ -16,9 +17,14 @@ export type ConfigObject = {
   client_src: string;
 
   /** Frontend player to use. */
-  player: 'youtube' | 'html-video';
+  player: 'youtube' | 'html-video' | 'panopto';
 
-  /** URL for use with an HTML `<video>` element. */
+  /**
+   * URL the player loads.
+   *
+   * For the `html-video` player this is a URL for an HTML `<video>` element;
+   * for `panopto` it is the URL of the video's Panopto embed.
+   */
   video_src?: string;
 
   /** API index. */
