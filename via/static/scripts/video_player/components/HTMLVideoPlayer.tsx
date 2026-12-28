@@ -55,6 +55,19 @@ export type HTMLVideoPlayerProps = VideoPlayerProps & {
    * Defaults to true.
    */
   allowDownload?: boolean;
+
+  /**
+   * Whether captions are shown over the video.
+   *
+   * Defaults to true.
+   */
+  captions?: boolean;
+
+  /**
+   * Callback invoked when captions are shown or hidden, including via the
+   * browser's native controls.
+   */
+  onCaptionsChanged?: (visible: boolean) => void;
 };
 
 /**
@@ -62,10 +75,12 @@ export type HTMLVideoPlayerProps = VideoPlayerProps & {
  */
 export default function HTMLVideoPlayer({
   allowDownload,
+  captions = true,
   videoURL,
   transcript,
   play = false,
   time,
+  onCaptionsChanged,
   onTimeChanged,
   onPlayingChanged,
 }: HTMLVideoPlayerProps) {
@@ -95,6 +110,22 @@ export default function HTMLVideoPlayer({
     }
     video.currentTime = time;
   }, [time]);
+
+  // Show/hide captions when `captions` prop changes.
+  useEffect(() => {
+    const track = videoRef.current!.textTracks[0];
+    if ((track.mode === 'showing') !== captions) {
+      track.mode = captions ? 'showing' : 'hidden';
+    }
+  }, [captions]);
+
+  // Report caption visibility changes, eg. from the browser's native controls.
+  useEffect(() => {
+    const tracks = videoRef.current!.textTracks;
+    const listener = () => onCaptionsChanged?.(tracks[0].mode === 'showing');
+    tracks.addEventListener('change', listener);
+    return () => tracks.removeEventListener('change', listener);
+  }, [onCaptionsChanged]);
 
   // Caption track as a WebVTT blob URL. It must have a loadable `src` from
   // the first render, or Chrome's native controls hide the captions toggle.

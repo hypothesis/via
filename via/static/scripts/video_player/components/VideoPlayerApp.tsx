@@ -32,7 +32,15 @@ import Transcript from './Transcript';
 import type { TranscriptControls } from './Transcript';
 import TranscriptError from './TranscriptError';
 import YouTubeVideoPlayer from './YouTubeVideoPlayer';
-import { DownIcon, PauseIcon, PlayIcon, SyncIcon, UpIcon } from './icons';
+import {
+  CaptionsFilledIcon,
+  CaptionsIcon,
+  DownIcon,
+  PauseIcon,
+  PlayIcon,
+  SyncIcon,
+  UpIcon,
+} from './icons';
 
 export type VideoPlayerAppProps = {
   /**
@@ -120,6 +128,9 @@ export default function VideoPlayerApp({
   const [autoScroll, setAutoScroll] = useState(true);
 
   const [playing, setPlaying] = useState(false);
+
+  // Whether captions are shown over the video. Only used by the HTML player.
+  const [captions, setCaptions] = useState(true);
   const transcriptControls = useRef<TranscriptControls | null>(null);
 
   const [filter, setFilter] = useState('');
@@ -305,6 +316,21 @@ export default function VideoPlayerApp({
   const { toastMessages, appendToastMessage, dismissToastMessage } =
     useToastMessages();
 
+  // Browsers' native controls don't all show a captions toggle at the top
+  // level (Chrome puts it in an overflow menu), so we provide our own.
+  const captionsButton = player === 'html-video' && (
+    <IconButton
+      onClick={() => setCaptions(captions => !captions)}
+      data-testid="captions-button"
+      disabled={!isTranscript(transcript)}
+      icon={captions ? CaptionsFilledIcon : CaptionsIcon}
+      pressed={captions}
+      title="Captions"
+      size="custom"
+      classes="p-2"
+    />
+  );
+
   return (
     <div
       data-testid="app-container"
@@ -391,8 +417,10 @@ export default function VideoPlayerApp({
                 allowDownload={allowDownload}
                 videoURL={videoURL!}
                 transcript={isTranscript(transcript) ? transcript : undefined}
+                captions={captions}
                 play={playing}
                 time={timestamp}
+                onCaptionsChanged={setCaptions}
                 onPlayingChanged={setPlaying}
                 onTimeChanged={setTimestamp}
               />
@@ -434,6 +462,7 @@ export default function VideoPlayerApp({
                 >
                   {playing ? 'Pause' : 'Play'}
                 </Button>
+                {captionsButton}
                 <div className="grow" />
               </>
             )}
@@ -447,6 +476,7 @@ export default function VideoPlayerApp({
                     filter={filter}
                   />
                 </div>
+                {captionsButton}
               </>
             )}
 
