@@ -355,6 +355,56 @@ describe('VideoPlayerApp', () => {
     assert.equal(playButton.text().trim(), 'Play');
   });
 
+  describe('captions button', () => {
+    it('is not shown for the YouTube player', () => {
+      const wrapper = createVideoPlayer({ player: 'youtube' });
+      assert.isFalse(findButton(wrapper, 'captions').exists());
+    });
+
+    [true, false].forEach(multicolumn => {
+      it('is shown for the HTML video player', () => {
+        fakeLayoutInfo.multicolumn = multicolumn;
+        const wrapper = createVideoPlayer({ player: 'html-video' });
+
+        const button = findButton(wrapper, 'captions');
+        assert.equal(button.length, 1);
+        assert.equal(button.prop('aria-pressed'), true);
+        assert.isTrue(wrapper.find('HTMLVideoPlayer').prop('captions'));
+      });
+    });
+
+    it('is disabled until the transcript loads', () => {
+      const wrapper = createVideoPlayer({
+        player: 'html-video',
+        transcriptSource: videoPlayerConfig.api.transcript,
+      });
+      assert.isTrue(findButton(wrapper, 'captions').prop('disabled'));
+    });
+
+    it('shows and hides captions', () => {
+      const wrapper = createVideoPlayer({ player: 'html-video' });
+
+      findButton(wrapper, 'captions').simulate('click');
+      assert.isFalse(wrapper.find('HTMLVideoPlayer').prop('captions'));
+      assert.equal(findButton(wrapper, 'captions').prop('aria-pressed'), false);
+
+      findButton(wrapper, 'captions').simulate('click');
+      assert.isTrue(wrapper.find('HTMLVideoPlayer').prop('captions'));
+      assert.equal(findButton(wrapper, 'captions').prop('aria-pressed'), true);
+    });
+
+    it('updates when captions are changed in the player', () => {
+      const wrapper = createVideoPlayer({ player: 'html-video' });
+
+      act(() => {
+        wrapper.find('HTMLVideoPlayer').prop('onCaptionsChanged')(false);
+      });
+      wrapper.update();
+
+      assert.equal(findButton(wrapper, 'captions').prop('aria-pressed'), false);
+    });
+  });
+
   it('syncs timestamp from player to transcript', () => {
     const wrapper = createVideoPlayer();
     act(() => {

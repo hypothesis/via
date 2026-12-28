@@ -146,6 +146,58 @@ describe('HTMLVideoPlayer', () => {
     assert.equal(track.cues.length, 0);
   });
 
+  it('should show captions by default', () => {
+    const wrapper = createPlayer({ videoURL: 'test-video.mp4' });
+    const video = wrapper.find('video').getDOMNode();
+    assert.equal(video.textTracks[0].mode, 'showing');
+  });
+
+  it('should show or hide captions when `captions` prop changes', () => {
+    const wrapper = createPlayer({ videoURL: 'test-video.mp4' });
+    const track = wrapper.find('video').getDOMNode().textTracks[0];
+
+    wrapper.setProps({ captions: false });
+    assert.equal(track.mode, 'hidden');
+
+    wrapper.setProps({ captions: true });
+    assert.equal(track.mode, 'showing');
+  });
+
+  it('should not change the track mode if it already matches `captions`', () => {
+    const wrapper = createPlayer({ videoURL: 'test-video.mp4' });
+    const track = wrapper.find('video').getDOMNode().textTracks[0];
+
+    // The native controls disable the track, rather than hide it.
+    track.mode = 'disabled';
+    wrapper.setProps({ captions: false });
+
+    assert.equal(track.mode, 'disabled');
+  });
+
+  it('should invoke callback when captions are shown or hidden', async () => {
+    const onCaptionsChanged = sinon.stub();
+    const wrapper = createPlayer({
+      videoURL: 'test-video.mp4',
+      onCaptionsChanged,
+    });
+    const tracks = wrapper.find('video').getDOMNode().textTracks;
+    const trackChanged = () =>
+      new Promise(resolve =>
+        tracks.addEventListener('change', resolve, { once: true }),
+      );
+
+    // Simulate captions being turned off via the browser's native controls.
+    let changed = trackChanged();
+    tracks[0].mode = 'disabled';
+    await changed;
+    assert.calledWith(onCaptionsChanged, false);
+
+    changed = trackChanged();
+    tracks[0].mode = 'showing';
+    await changed;
+    assert.calledWith(onCaptionsChanged, true);
+  });
+
   it('should revoke caption track URL on unmount', () => {
     const revokeObjectURL = sinon.spy(URL, 'revokeObjectURL');
     try {
